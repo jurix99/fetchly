@@ -25,6 +25,9 @@ services:
       # Caps glibc memory arenas — keeps idle RAM low for this threaded app.
       - MALLOC_ARENA_MAX=2
       - POT_PROVIDER_URL=http://bgutil-provider:4416
+      # Refresh yt-dlp on every start: YouTube breaks older releases
+      # regularly, and the version baked into the image ages. 0 pins it.
+      - YTDLP_AUTO_UPDATE=1
     volumes:
       - /volume1/docker/fetchly/downloads:/downloads
       - /volume1/docker/fetchly/config:/config
@@ -34,7 +37,8 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 20s
+      # Boot includes the yt-dlp refresh, so allow for a pip install.
+      start_period: 90s
     # Cap RAM so big downloads (page cache + ffmpeg/Deno) can't eat the NAS.
     # The kernel reclaims file cache automatically under this ceiling.
     mem_limit: 2g

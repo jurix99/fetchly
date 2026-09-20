@@ -32,6 +32,24 @@ mkdir -p "${DL_DIR}" "${CFG_DIR}"
 chown abc:abc "${DL_DIR}"
 chown -R abc:abc "${CFG_DIR}" 2>/dev/null || true
 
+# --- Keep yt-dlp current ---
+# yt-dlp is baked into the image at build time, but YouTube changes often and
+# breaks older releases. On a pinned image that shows up as "nothing downloads
+# any more", so refresh it on every boot. Best-effort by design: no network, a
+# PyPI hiccup or a read-only site-packages must never stop the container from
+# starting -- the bundled version is simply kept.
+# Set YTDLP_AUTO_UPDATE=0 to stay on whatever the image shipped with.
+if [ "${YTDLP_AUTO_UPDATE:-1}" = "1" ]; then
+  echo "[entrypoint] refreshing yt-dlp..."
+  # Bounded: a NAS that boots without a network must not sit here waiting
+  # out pip's default retry budget.
+  if pip install --no-cache-dir --disable-pip-version-check -q --retries 1 --timeout 15 -U --pre "yt-dlp[default]"; then
+    echo "[entrypoint] yt-dlp $(python -c 'import yt_dlp; print(yt_dlp.version.__version__)' 2>/dev/null || echo unknown)"
+  else
+    echo "[entrypoint] yt-dlp refresh failed -- keeping the bundled version"
+  fi
+fi
+
 export HOME="${CFG_DIR}"
 echo "[entrypoint] uid=${PUID} gid=${PGID} tz=${TZ:-UTC} umask=${UMASK}"
 exec gosu abc "$@"

@@ -5,6 +5,34 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **A failed download is no longer reported as a finished one.** Every yt-dlp
+  call runs with `ignoreerrors`, so a broken download does not raise: yt-dlp
+  swallows the error and still returns a healthy-looking info dict. That dict
+  was taken as proof of success, so jobs ended `done` with a filename in the
+  UI, an `.nfo` written and a "downloaded" notification sent — for a file that
+  was never written. A download now only counts when the file is actually on
+  disk (`requested_downloads` first, so a merge falling back to mkv or an audio
+  extraction is followed correctly), and a job where every video failed ends as
+  `error` instead of `done`.
+- **Failures say why.** yt-dlp's errors are captured and surfaced on the job
+  (`Failed: <title> (<reason>)`) and mirrored to stderr for `docker logs`,
+  instead of being reduced to a `Skipped:` line that read like a deliberate
+  skip. Genuine skips — match filter, date range — are still reported as skips,
+  and a run of failures no longer counts towards the date cutoff.
+- An URL that lists nothing now fails the job instead of quietly completing
+  with 0 files.
+
+### Changed
+
+- The container refreshes yt-dlp on every start (`YTDLP_AUTO_UPDATE=0` opts
+  out). YouTube breaks older releases regularly, so a pinned image would
+  otherwise drift into downloading nothing at all. The healthcheck
+  `start_period` moves to 90s to cover that install.
+
 ## [0.0.12] - 2026-07-14
 
 The **Carte** mode of Mémoire ships: a local, navigable, always-anchored view of

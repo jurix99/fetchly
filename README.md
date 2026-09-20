@@ -100,6 +100,9 @@ pytest            # pure-function + DB-integrity tests (no network, no models)
 
 ## Notes
 
-- yt-dlp + YouTube is a moving target. If downloads start failing, rebuild to
-  pull the latest yt-dlp: `docker compose build --no-cache && docker compose up -d`.
+- yt-dlp + YouTube is a moving target, and the copy baked into the image ages.
+  The container therefore refreshes yt-dlp on every start; set
+  `YTDLP_AUTO_UPDATE=0` to stay on the bundled version. If downloads still fail,
+  `docker compose restart fetchly` picks up the newest nightly, and
+  `docker logs fetchly` shows the `[yt-dlp] ERROR:` lines behind a failed job.
 - Only download content you have the right to download.

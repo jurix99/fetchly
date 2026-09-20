@@ -192,10 +192,18 @@ def _finalize_run(job: Job) -> None:
         job.log.append("En pause — fichiers partiels conservés.")
         _persist(job)
         return
-    job.status = "done"
     job.finished_at = time.time()
     job.current_speed = ""
-    job.log.append(f"Terminé. {job.downloaded} nouveau(x) fichier(s).")
+    if job.downloaded == 0 and job.failed:
+        # Everything that was attempted broke and no file landed: report that,
+        # rather than letting an empty run pass for a successful one.
+        job.status = "error"
+        job.error = f"{job.failed} téléchargement(s) en échec, aucun fichier produit."
+        job.log.append(job.error)
+        db.content_delete_pending(job.id)  # no file produced; drop the card
+    else:
+        job.status = "done"
+        job.log.append(f"Terminé. {job.downloaded} nouveau(x) fichier(s).")
     _persist(job)
     _job_summary(job)
 
