@@ -26,10 +26,18 @@ usermod -o -u "${PUID}" -g "${PGID}" abc 2>/dev/null \
 
 # --- Make the data dirs writable by that user ---
 #   /config is small -> chown -R (also fixes files from an old root-run image).
-#   /downloads can be a huge media library -> chown the top level only (fast);
-#   new files are created by abc anyway.
+#   /downloads can be a huge media library -> only touch entries whose owner
+#   doesn't match (a stat walk, no rewrite of already-correct files). Folders
+#   left behind by an old root-run image or a different PUID otherwise make
+#   yt-dlp fail with "[Errno 13] Permission denied" on the first write.
+#   Set FIX_DOWNLOAD_PERMS=0 to skip (top-level dir only).
 mkdir -p "${DL_DIR}" "${CFG_DIR}"
 chown abc:abc "${DL_DIR}"
+if [ "${FIX_DOWNLOAD_PERMS:-1}" = "1" ]; then
+  echo "[entrypoint] fixing ownership under ${DL_DIR}..."
+  find "${DL_DIR}" \( ! -uid "${PUID}" -o ! -gid "${PGID}" \) \
+    -exec chown -h abc:abc {} + 2>/dev/null || true
+fi
 chown -R abc:abc "${CFG_DIR}" 2>/dev/null || true
 
 # --- Keep yt-dlp current ---

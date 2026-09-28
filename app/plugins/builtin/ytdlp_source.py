@@ -445,6 +445,40 @@ def watch_filters(watch: dict[str, Any]) -> dict[str, Any]:
     return f
 
 
+# Shorts can run up to 3 min since Oct 2024, so "≤ 60 s" alone lets the longer
+# ones through. Past 60 s we require a portrait frame, which only the full info
+# (download-time match_filter) carries — flat listings have no dimensions.
+_SHORT_MAX_SECONDS = 180
+
+
+def _frame_size(entry: dict[str, Any]) -> tuple[int, int] | None:
+    """(width, height) of the video, from the top level or the tallest format."""
+    w, h = entry.get("width"), entry.get("height")
+    if isinstance(w, (int, float)) and isinstance(h, (int, float)) and w and h:
+        return int(w), int(h)
+    best: tuple[int, int] | None = None
+    for fmt in entry.get("formats") or []:
+        fw, fh = fmt.get("width"), fmt.get("height")
+        if isinstance(fw, (int, float)) and isinstance(fh, (int, float)) and fw and fh:
+            if best is None or fh > best[1]:
+                best = (int(fw), int(fh))
+    return best
+
+
+def _looks_like_short(entry: dict[str, Any], url: str) -> bool:
+    if "/shorts/" in url:
+        return True
+    dur = entry.get("duration")
+    if not (isinstance(dur, (int, float)) and dur):
+        return False
+    if dur <= 60:
+        return True
+    if dur > _SHORT_MAX_SECONDS:
+        return False
+    size = _frame_size(entry)
+    return size is not None and size[1] > size[0]
+
+
 def passes_filters(entry: dict[str, Any], f: dict[str, Any]) -> tuple[bool, str]:
     """(ok, reason). reason ∈ duration|short|live|keyword|"". Missing metadata is
     never a rejection here (the download-time match_filter is the safety net)."""
@@ -459,7 +493,7 @@ def passes_filters(entry: dict[str, Any], f: dict[str, Any]) -> tuple[bool, str]
         or ""
     ).lower()
 
-    if f.get("exclude_shorts") and ("/shorts/" in url or (has_dur and dur <= 60)):
+    if f.get("exclude_shorts") and _looks_like_short(entry, url):
         return False, "short"
     if f.get("exclude_lives") and _is_live_entry(entry):
         return False, "live"
