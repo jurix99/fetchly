@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Opening the Carte from Mémoire no longer takes the whole app down.** The view
+  assumed a graph was there as soon as it knew which content to centre on, one
+  render before the request even started. A server error on the map now shows a
+  message with a retry instead of a blank page.
 - **A failed download is no longer reported as a finished one.** Every yt-dlp
   call runs with `ignoreerrors`, so a broken download does not raise: yt-dlp
   swallows the error and still returns a healthy-looking info dict. That dict
