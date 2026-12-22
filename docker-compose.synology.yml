@@ -13,7 +13,7 @@
 
 services:
   fetchly:
-    image: ghcr.io/jurix99/fetchly:0.1.0      # or :latest
+    image: ghcr.io/jurix99/fetchly:latest     # or a version from the Releases page
     container_name: fetchly
     ports:
       - "6776:6776"                            # http://<nas-ip>:6776
@@ -59,8 +59,8 @@ services:
 # Getting the image onto the NAS — pick one:
 #
 #  A) Publish via CI, then Portainer pulls it
-#     - Push a git tag v0.1.0 (the docker-release workflow publishes
-#       ghcr.io/jurix99/fetchly:0.1.0 to GHCR), or push to main for :latest.
+#     - Push a git tag v1.2.3 (release.yml publishes :1.2.3 and :latest to GHCR),
+#       or push to main for :edge.
 #     - If the GHCR package is PRIVATE, add a registry in Portainer
 #       (Registries > Add > Custom, ghcr.io, username + a GitHub PAT with
 #       read:packages) so the stack can pull it. Public packages need no auth.

@@ -4,6 +4,7 @@ name: Build (main)
 # immutable commit-hash tag (sha-<short>) plus the moving "edge" tag, so any
 # main commit is pullable/testable without cutting a release. Pull requests are
 # built for sanity but never pushed. Semver images come from release.yml.
+# Nothing is built or published unless the tests pass.
 on:
   push:
     branches: [main]
@@ -22,7 +23,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,6 +35,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up QEMU # emulates arm64
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -60,7 +68,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

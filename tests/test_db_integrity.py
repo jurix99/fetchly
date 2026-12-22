@@ -4,6 +4,7 @@ Runs against a real temp DB (sqlite-vec optional; lexical path always works)."""
 
 from __future__ import annotations
 
+import sqlite3
 import uuid
 
 import pytest
@@ -86,3 +87,12 @@ def test_mark_clicked_is_noop_for_unknown_hash(db):
     before = db.search_metrics()["retrievals_total"]
     db.search_event_mark_clicked("never-searched-hash")
     assert db.search_metrics()["retrievals_total"] == before
+
+
+# --- native search extension ----------------------------------------------
+def test_semantic_search_is_available_on_this_architecture(db):
+    """The app carries on without sqlite-vec, with semantic search quietly off. That
+    is what a wheel holding a library for another architecture did on arm64."""
+    if not hasattr(sqlite3.Connection, "enable_load_extension"):
+        pytest.skip("this Python can't load SQLite extensions")
+    assert db.VEC_OK

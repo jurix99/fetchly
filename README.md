@@ -7,7 +7,9 @@ want. Follow channels, playlists, or your YouTube **Watch Later / subscriptions*
 to auto-download new uploads straight to your NAS.
 
 Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp) + FastAPI with a Next.js
-dashboard. Ships as a single Docker image plus a small PO-token sidecar.
+dashboard. Ships as a single Docker image plus a small PO-token sidecar, for
+`amd64` and `arm64` (Apple Silicon, ARM servers and NAS, Raspberry Pi on a 64-bit
+OS).
 
 ## Features
 
@@ -31,7 +33,7 @@ the Deno JS runtime) is baked into the image, so it just works.
 ### Docker Compose (recommended)
 
 ```bash
-git clone <repo-url> fetchly && cd fetchly
+git clone https://github.com/jurix99/fetchly.git && cd fetchly
 docker compose up -d
 ```
 
@@ -62,7 +64,7 @@ docker run -d --name fetchly --network fetchly -p 6776:6776 --restart unless-sto
   -v "$PWD/config:/config" \
   -e PUID=1000 -e PGID=1000 -e TZ=Europe/Paris \
   -e POT_PROVIDER_URL=http://bgutil-provider:4416 \
-  ghcr.io/<owner>/fetchly:latest
+  ghcr.io/jurix99/fetchly:latest
 ```
 
 Then open **http://localhost:6776**.
