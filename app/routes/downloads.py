@@ -39,7 +39,7 @@ async def start_download(req: DownloadRequest) -> JSONResponse:
     job_id = jobs.create_download(
         req.url,
         quality,
-        req.format or "MP4",
+        req.format or store.get_settings()["default_format"],
         req.subfolder,
         use_archive=bool(store.get_settings().get("download_archive", False)),
         meta=meta,

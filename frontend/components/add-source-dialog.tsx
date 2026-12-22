@@ -103,6 +103,14 @@ export function AddSourceDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialUrl])
 
+  // This dialog mounts with the app, before the settings have loaded: start each
+  // opening from the saved defaults, not from the ones known at mount.
+  useEffect(() => {
+    if (!open) return
+    setQuality(settings.defaultQuality)
+    setFormat(settings.defaultFormat)
+  }, [open, settings.defaultQuality, settings.defaultFormat])
+
   async function analyze(value?: string) {
     const q = (value ?? url).trim()
     if (!q) return
@@ -354,7 +362,7 @@ function SubscribeForm({
       name: preview.title,
       avatar: preview.avatar || preview.thumbnail || "",
       url: preview.url,
-      checkIntervalHours: 6,
+      checkIntervalMinutes: null,
       active: true,
       lastChecked: new Date().toISOString(),
       dateAfter: mode === "since" ? date : "",

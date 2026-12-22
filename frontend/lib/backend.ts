@@ -54,6 +54,8 @@ export interface BackendWatch {
   id: string
   url: string
   quality: string | null
+  format?: string | null
+  check_interval_minutes?: number | null
   subfolder?: string
   date_after?: string
   exclude_shorts?: boolean
@@ -81,6 +83,7 @@ export interface PreviewFiltersResult {
 
 export interface BackendSettings {
   default_quality: string
+  default_format: string
   watch_interval_minutes: number
   organize: string
   max_concurrent: number
@@ -686,6 +689,8 @@ export const backend = {
   addWatch: (b: {
     url: string
     quality: string
+    format?: string
+    check_interval_minutes?: number | null
     backfill: boolean
     subfolder: string
     date_after: string
@@ -700,6 +705,8 @@ export const backend = {
     b: Partial<{
       enabled: boolean
       quality: string
+      format: string | null
+      check_interval_minutes: number | null
       subfolder: string
       date_after: string
       exclude_shorts: boolean
@@ -726,6 +733,7 @@ export const backend = {
   saveSettings: (
     b: Partial<{
       default_quality: string
+      default_format: string
       watch_interval_minutes: number
       organize: string
       max_concurrent: number

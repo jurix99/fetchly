@@ -407,11 +407,12 @@ def create_task(title: str, total: int = 0) -> Job:
 
 
 def new_watch_job(url: str, quality: str, dest: str, watch_id: str, filters: dict[str, Any],
-                  title: str, thumbnail: str) -> Job:
+                  title: str, thumbnail: str, fmt: str = "MP4") -> Job:
     job = Job(
         id=str(uuid.uuid4()),
         url=url,
         quality=quality,
+        fmt=fmt,
         kind="watch",
         use_archive=True,
         watch_id=watch_id,

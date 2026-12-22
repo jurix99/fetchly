@@ -23,6 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   instead of being reduced to a `Skipped:` line that read like a deliberate
   skip. Genuine skips — match filter, date range — are still reported as skips,
   and a run of failures no longer counts towards the date cutoff.
+- **Settings that didn't stick now do.** The default format was forgotten on
+  reload, a saved bandwidth limit was shown as 0, and the Ajouter dialog ignored
+  the default quality. A setting the server refuses now says so. The download
+  folder is shown as what it is: a Docker volume, not an editable field.
+- **Subscriptions keep their own format and interval.** The format picked when
+  subscribing was ignored (always MP4), and changing the interval of one
+  subscription changed it for all. Saving a filter also no longer switches the
+  subscription to the best quality and the global interval to 1 h.
 - An URL that lists nothing now fails the job instead of quietly completing
   with 0 files.
 

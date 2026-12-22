@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+MediaFormat = Literal["MP4", "MKV", "MP3", "M4A"]  # mirrors store.FORMATS
 
 
 class DownloadRequest(BaseModel):
     url: str
     quality: str = ""  # empty -> use saved default quality
-    format: str = "MP4"
+    format: str = ""  # empty -> use saved default format
     subfolder: str = ""
     # Optional extraction metadata (from the paste/preview) so a 'pending' content
     # card can show a real title/thumbnail before the file lands.
@@ -37,6 +41,7 @@ class ChannelVideosRequest(BaseModel):
 
 class SettingsRequest(BaseModel):
     default_quality: str | None = None
+    default_format: MediaFormat | None = None
     watch_interval_minutes: int | None = None
     organize: str | None = None
     max_concurrent: int | None = None
@@ -93,6 +98,8 @@ class SubscriptionFiltersModel(BaseModel):
 class WatchRequest(BaseModel):
     url: str
     quality: str | None = None
+    format: MediaFormat | None = None  # None = default_format
+    check_interval_minutes: int | None = Field(None, ge=1)  # None = watch_interval_minutes
     backfill: bool = True
     subfolder: str = ""
     date_after: str = ""
@@ -104,8 +111,12 @@ class WatchRequest(BaseModel):
 
 
 class WatchUpdate(BaseModel):
+    """Omitted fields are left alone. An explicit null `format` or
+    `check_interval_minutes` goes back to following the global setting."""
     enabled: bool | None = None
     quality: str | None = None
+    format: MediaFormat | None = None
+    check_interval_minutes: int | None = Field(None, ge=1)
     subfolder: str | None = None
     date_after: str | None = None
     exclude_shorts: bool | None = None

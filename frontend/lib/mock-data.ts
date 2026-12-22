@@ -237,7 +237,7 @@ export const mockSubscriptions: Subscription[] = [
     name: "Tech Forge",
     avatar: "/avatars/channel1.png",
     url: "https://youtube.com/@techforge",
-    checkIntervalHours: 6,
+    checkIntervalMinutes: 360,
     active: true,
     lastChecked: "2026-06-16T07:00:00Z",
     filters: {
@@ -258,7 +258,7 @@ export const mockSubscriptions: Subscription[] = [
     name: "Cours complet Next.js & React",
     avatar: "/avatars/channel2.png",
     url: "https://youtube.com/playlist?list=PLxyz",
-    checkIntervalHours: 24,
+    checkIntervalMinutes: 1440,
     active: true,
     lastChecked: "2026-06-15T22:00:00Z",
     filters: {
@@ -276,7 +276,7 @@ export const mockSubscriptions: Subscription[] = [
     name: "Chill Codes",
     avatar: "/avatars/channel3.png",
     url: "https://youtube.com/@chillcodes",
-    checkIntervalHours: 12,
+    checkIntervalMinutes: 720,
     active: false,
     lastChecked: "2026-06-13T10:00:00Z",
     filters: {
@@ -293,6 +293,7 @@ export const mockSubscriptions: Subscription[] = [
 
 export const defaultSettings: Settings = {
   downloadDir: "/Users/moi/Downloads/Vidéos",
+  checkIntervalMinutes: 30,
   defaultQuality: "1080p",
   defaultFormat: "MP4",
   filenameTemplate: "{chaine}/{date} - {titre}",

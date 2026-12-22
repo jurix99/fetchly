@@ -40,6 +40,7 @@ async def set_settings(req: SettingsRequest) -> JSONResponse:
         req.organize,
         req.max_concurrent,
         media=media or None,
+        default_format=req.default_format,
     )
     jobs.set_concurrency(cfg.get("max_concurrent", 3))
     return JSONResponse(_settings_payload())
