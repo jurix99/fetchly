@@ -1,4 +1,4 @@
-"""System routes (disk usage)."""
+"""System routes (health, disk usage)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,12 @@ from .. import db, store
 from ..runtime import _GB, _disk_info, _min_free_bytes
 
 router = APIRouter()
+
+
+@router.get("/api/health")
+async def get_health() -> JSONResponse:
+    """For container healthchecks: answers without a session, and says nothing."""
+    return JSONResponse({"ok": True})
 
 
 @router.get("/api/system/celebration")

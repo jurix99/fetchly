@@ -162,6 +162,15 @@ class WatchLaterRequest(BaseModel):
     value: bool = True
 
 
+class LoginRequest(BaseModel):
+    password: str = ""
+
+
+class PasswordChangeRequest(BaseModel):
+    current: str = ""  # empty when none is set yet
+    new: str
+
+
 class HighlightCreateRequest(BaseModel):
     """Only the span — the server rebuilds `text` verbatim from transcript_segments
     (never trusts the DOM selection)."""

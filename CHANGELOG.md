@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **An optional password for the whole app**, set in *Réglages → Accès* or with
+  `FETCHLY_PASSWORD`. Until now anyone on the network could read, add and delete
+  content. Podcast feeds keep working with the token in their link. If you set one,
+  the healthcheck of your compose file must call `/api/health` instead of
+  `/api/settings`, or the container shows as unhealthy.
+
 ### Fixed
 
 - **A failed download is no longer reported as a finished one.** Every yt-dlp
