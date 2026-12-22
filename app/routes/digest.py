@@ -13,7 +13,7 @@ router = APIRouter()
 
 
 @router.get("/api/digest")
-async def get_digest() -> JSONResponse:
+def get_digest() -> JSONResponse:
     return JSONResponse(digest.build())
 
 
@@ -44,6 +44,6 @@ async def save_settings(req: DigestSettingsRequest) -> JSONResponse:
 
 
 @router.post("/api/digest/email-preview")
-async def email_preview() -> JSONResponse:
+def email_preview() -> JSONResponse:
     ok, message = digest.send_email_now()
     return JSONResponse({"ok": ok, "message": message})

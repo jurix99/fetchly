@@ -163,7 +163,11 @@ export function SearchView({
             <span className="mx-1.5">·</span>
             <span className="tabular-nums">{resp.took_ms} ms</span>
             {resp.semantic ? null : (
-              <span className="ml-2 text-xs">(recherche lexicale seule)</span>
+              <span className="ml-2 text-xs">
+                {resp.semantic_state === "loading"
+                  ? "(mots exacts pour l'instant, la recherche par le sens se prépare)"
+                  : "(mots exacts seulement, recherche par le sens indisponible)"}
+              </span>
             )}
           </p>
         )}

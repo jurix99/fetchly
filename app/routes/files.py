@@ -19,7 +19,7 @@ def _media_url(path: Path) -> str:
 
 
 @router.get("/api/files")
-async def list_files() -> JSONResponse:
+def list_files() -> JSONResponse:
     """Downloaded media for the Library view, newest first, each paired with its
     .jpg thumbnail if one was saved."""
     items = []

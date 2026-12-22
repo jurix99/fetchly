@@ -428,7 +428,10 @@ export interface LibrarySearchResponse {
   /** Index coverage context for pedagogical empty/partial states. */
   indexed: number
   total: number
+  /** Whether results were also matched by meaning, not only by exact words. */
   semantic: boolean
+  /** "loading": the model is on its way, the next searches will be complete. */
+  semantic_state?: "ready" | "loading" | "unavailable"
   results: LibrarySearchResult[]
 }
 

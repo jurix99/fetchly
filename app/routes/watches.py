@@ -71,7 +71,7 @@ async def add_watch(req: WatchRequest) -> JSONResponse:
 
 
 @router.post("/api/watches/preview-filters")
-async def preview_filters(req: PreviewFiltersRequest) -> JSONResponse:
+def preview_filters(req: PreviewFiltersRequest) -> JSONResponse:
     """Dry-run the filters against a channel/playlist's ~30 most recent videos."""
     url = req.url.strip()
     if not url:
@@ -164,7 +164,7 @@ async def update_watch(watch_id: str, req: WatchUpdate) -> JSONResponse:
 
 
 @router.get("/api/youtube/subscriptions")
-async def list_subscriptions() -> JSONResponse:
+def list_subscriptions() -> JSONResponse:
     if not cookies.status()["present"]:
         return JSONResponse({"error": "Cookies YouTube requis (Réglages → Cookies)."}, status_code=400)
     log: list[str] = []

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from ..plugins.registry import registry
@@ -52,7 +53,7 @@ async def run_plugin_action(plugin_id: str, action: str, request: Request) -> JS
         payload = await request.json()
     except Exception:  # noqa: BLE001 — empty/invalid body is fine
         payload = {}
-    body, code = registry.run_action(plugin_id, action, payload)
+    body, code = await run_in_threadpool(registry.run_action, plugin_id, action, payload)
     return JSONResponse(body, status_code=code)
 
 
