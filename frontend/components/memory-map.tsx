@@ -12,6 +12,7 @@ import {
 
 import { cn } from "@/lib/utils"
 import { backend, type Content, type ContentMap, type MapEdge, type MapNode } from "@/lib/backend"
+import { InlineFeedback } from "@/components/inline-feedback"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 
@@ -67,6 +68,8 @@ export function MemoryMap({
   const [data, setData] = useState<ContentMap | null>(null)
   const [loading, setLoading] = useState(true)
   const [resolving, setResolving] = useState(!initialCenterId)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0) // bumped by "Réessayer"
   const [indexed, setIndexed] = useState<{ indexed: number; total: number; semantic: boolean } | null>(null)
   const [trail, setTrail] = useState<{ id: string; title: string }[]>([])
   const [drawer, setDrawer] = useState<MapNode | null>(null)
@@ -108,12 +111,13 @@ export function MemoryMap({
   useEffect(() => {
     if (centerId) return
     setResolving(true)
+    setFailed(false)
     backend
       .mapStart()
-      .then((r) => setCenterId(r.content_id))
-      .catch(() => setCenterId(null))
+      .then((r) => setCenterId(r.content_id ?? null))
+      .catch(() => setFailed(true))
       .finally(() => setResolving(false))
-  }, [centerId])
+  }, [centerId, attempt])
 
   // Fetch the graph for the current centre + depth.
   useEffect(() => {
@@ -124,10 +128,13 @@ export function MemoryMap({
     }
     let alive = true
     setLoading(true)
+    setFailed(false)
     backend
       .contentMap(centerId, effectiveDepth)
       .then((m) => {
         if (!alive) return
+        // An HTTP error resolves too, as `{ error }` — there is no graph in it.
+        if (!m.nodes || !m.edges) throw new Error("no graph in the response")
         setData(m)
         // Seed / extend the trail (the walk through one's memory).
         setTrail((t) => {
@@ -136,12 +143,16 @@ export function MemoryMap({
           return t.length === 0 ? [{ id: centerId, title }] : t
         })
       })
-      .catch(() => alive && setData(null))
+      .catch(() => {
+        if (!alive) return
+        setData(null)
+        setFailed(true)
+      })
       .finally(() => alive && setLoading(false))
     return () => {
       alive = false
     }
-  }, [centerId, effectiveDepth])
+  }, [centerId, effectiveDepth, attempt])
 
   const positions = useMemo(
     () => (data && size.w > 0 ? layout(data.nodes, size.w, size.h) : new Map<string, Pos>()),
@@ -197,11 +208,27 @@ export function MemoryMap({
   )
 
   // --- pedagogical states ---------------------------------------------------
-  const busy = resolving || loading
   const underIndexed = indexed && (!indexed.semantic || indexed.indexed < 2)
   const noLinks = data && data.nodes.length <= 1
 
-  if (busy && !data) {
+  if (failed && !data) {
+    return (
+      <InlineFeedback
+        state="error"
+        title="La carte n'a pas pu être chargée"
+        description="Vérifiez que le serveur répond, puis réessayez."
+        action={
+          <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+            Réessayer
+          </Button>
+        }
+      />
+    )
+  }
+
+  // A known centre without a graph is always a graph on its way. Don't rely on
+  // `loading` here: the centre arrives one render before the fetch effect runs.
+  if (!data && (resolving || centerId)) {
     return (
       <div className="flex h-[60vh] items-center justify-center text-muted-foreground">
         <Loader2Icon className="mr-2 size-4 animate-spin" /> Composition de la carte…
@@ -223,7 +250,7 @@ export function MemoryMap({
     )
   }
 
-  if (!centerId || noLinks) {
+  if (!data || noLinks) {
     return (
       <EmptyMap
         icon={NetworkIcon}
@@ -292,7 +319,7 @@ export function MemoryMap({
           className="absolute inset-0 h-full w-full"
           onClick={() => setHoverEdge(null)}
         >
-          {data!.edges.map((e, i) => {
+          {data.edges.map((e, i) => {
             const pa = positions.get(e.a)
             const pb = positions.get(e.b)
             if (!pa || !pb) return null
@@ -323,10 +350,10 @@ export function MemoryMap({
         </svg>
 
         {/* Edge tooltip (rich passage pair) */}
-        {hoverEdge && <EdgeTooltip edge={hoverEdge} data={data!} positions={positions} onOpen={onOpen} />}
+        {hoverEdge && <EdgeTooltip edge={hoverEdge} data={data} positions={positions} onOpen={onOpen} />}
 
         {/* Nodes */}
-        {data!.nodes.map((n) => {
+        {data.nodes.map((n) => {
           const p = positions.get(n.content_id)
           if (!p) return null
           const isCenter = n.ring === 0
