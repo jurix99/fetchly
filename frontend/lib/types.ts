@@ -96,6 +96,15 @@ export interface SubscriptionLastCheck {
   matched: number
   rejectedByFilters: number
   downloaded: number
+  failed: number
+  failure?: string // why the first failed download broke
+}
+
+/** A source that could not be read at its last check. */
+export interface SubscriptionError {
+  message: string // what to do about it, in French
+  detail?: string // yt-dlp's own words
+  lastSuccess?: string // ISO; absent when unknown (never read, or before health tracking)
 }
 
 export interface Subscription {
@@ -106,10 +115,11 @@ export interface Subscription {
   url: string
   checkIntervalHours: number
   active: boolean
-  lastChecked: string
+  lastChecked: string // ISO; "" until the first check completes
   dateAfter?: string // ISO "YYYY-MM-DD"; only sync uploads on/after this date
   filters: SubscriptionFilters
   lastCheck?: SubscriptionLastCheck | null
+  error?: SubscriptionError | null
   defaultQuality: string
   defaultFormat: string
   podcastFeed?: boolean

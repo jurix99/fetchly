@@ -26,6 +26,7 @@ export function Sidebar({
 }) {
   const { subscriptions, digestNewCount } = useStore()
   const activeSubs = subscriptions.filter((s) => s.active).length
+  const brokenSubs = subscriptions.filter((s) => s.active && s.error).length
 
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
@@ -75,9 +76,19 @@ export function Sidebar({
         <div className="rounded-lg border border-sidebar-border bg-card/50 p-3">
           <p className="text-xs font-medium">Sources actives</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{activeSubs}</p>
-          <p className="text-[11px] text-muted-foreground">
-            surveillance automatique des nouvelles vidéos
-          </p>
+          {brokenSubs > 0 ? (
+            <button
+              type="button"
+              onClick={() => onNavigate("sources")}
+              className="text-left text-[11px] text-destructive hover:underline"
+            >
+              {brokenSubs} en panne · voir pourquoi
+            </button>
+          ) : (
+            <p className="text-[11px] text-muted-foreground">
+              surveillance automatique des nouvelles vidéos
+            </p>
+          )}
         </div>
       </div>
     </aside>

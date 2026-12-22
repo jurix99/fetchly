@@ -47,6 +47,9 @@ export interface BackendLastCheck {
   matched: number
   rejected_by_filters: number
   downloaded: number
+  /** Downloads that broke, and why the first one did. */
+  failed?: number
+  failure?: string
   at?: string
 }
 
@@ -69,6 +72,10 @@ export interface BackendWatch {
   total?: number
   last_checked: string | null
   last_result: string
+  /** Why the source could not be read at the last check ("" = it was fine). */
+  last_error?: string
+  last_error_detail?: string
+  last_success?: string | null
 }
 
 export interface PreviewFiltersResult {

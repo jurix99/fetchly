@@ -222,6 +222,40 @@ def _attach_error_capture(opts: dict[str, Any]) -> _ErrorCapture:
     return capture
 
 
+class ListingError(RuntimeError):
+    """A source could not be listed (as opposed to having nothing to list)."""
+
+
+# A channel without Shorts (or without regular videos) makes yt-dlp report an
+# error for that tab. It is an ordinary channel, not a broken source.
+_MISSING_TAB_RE = re.compile(r"does not have an? \S+ tab", re.IGNORECASE)
+
+# yt-dlp's own words → what the user can do about it. First match wins.
+_LISTING_HINTS: tuple[tuple[str, str], ...] = (
+    (r"not a bot|sign in to|login required|--cookies",
+     "La plateforme demande une connexion. Ajoutez ou renouvelez vos cookies dans Réglages."),
+    (r"HTTP Error 429|too many requests|rate.?limit",
+     "La plateforme limite temporairement les requêtes. Nouvel essai à la prochaine vérification."),
+    (r"HTTP Error 403",
+     "La plateforme a refusé l'accès. Si cela dure, redémarrez Fetchly pour mettre yt-dlp à jour."),
+    (r"HTTP Error 5\d\d",
+     "La plateforme a un problème passager. Nouvel essai à la prochaine vérification."),
+    (r"unable to connect|name resolution|name or service not known|getaddrinfo|timed out"
+     r"|connection (refused|reset)|network is unreachable",
+     "Connexion impossible. Vérifiez l'accès à Internet du serveur."),
+    (r"HTTP Error 404|does not exist|been terminated|is private|unavailable|not available",
+     "Cette chaîne ou cette playlist est introuvable, privée ou supprimée."),
+)
+
+
+def explain_listing_error(reason: str) -> str:
+    """A short, actionable French sentence for a yt-dlp listing error."""
+    for pattern, hint in _LISTING_HINTS:
+        if re.search(pattern, reason, re.IGNORECASE):
+            return hint
+    return "La source n'a pas pu être lue."
+
+
 def _downloaded_path(ydl: YoutubeDL, result: dict[str, Any], fmt: str) -> str | None:
     """The file yt-dlp actually left on disk, or None if nothing landed.
 
@@ -274,18 +308,33 @@ def _log_available_formats(ydl: YoutubeDL, video_url: str, job: Any) -> None:
 
 
 # --- Listing / channel detection ------------------------------------------
-def _flat_list(url: str, log: list[str]) -> list[dict[str, Any]]:
+def _flat_list(
+    url: str, log: list[str], errors: list[str] | None = None
+) -> list[dict[str, Any]]:
+    """A source's entries, without resolving each one.
+
+    With ``ignoreerrors`` yt-dlp swallows a failure and returns nothing, so an
+    empty list alone cannot tell "nothing new" from "YouTube is unreachable".
+    Pass `errors` to collect the reasons when the listing broke.
+    """
     opts, cookie = _common_opts(log)
     opts["extract_flat"] = "in_playlist"
+    capture = _attach_error_capture(opts)
+    found: list[dict[str, Any]] = []
     try:
         with YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=False)
-        return [e for e in ((info or {}).get("entries") or []) if e]
+        found = [e for e in ((info or {}).get("entries") or []) if e]
     except Exception as exc:  # noqa: BLE001
-        log.append(f"List {url}: {exc}")
-        return []
+        capture.messages.append(str(exc))
     finally:
         cookies.commit(cookie)
+    broken = [m for m in capture.messages if not _MISSING_TAB_RE.search(m)]
+    for reason in dict.fromkeys(broken):
+        log.append(f"List {url}: {reason}")
+        if errors is not None:
+            errors.append(reason)
+    return found
 
 
 _CHANNEL_TABS = ("videos", "shorts", "streams", "live", "playlists", "featured", "community")
@@ -522,8 +571,11 @@ def make_match_filter(f: dict[str, Any]) -> Callable:
 # --- Watch listing / seeding ----------------------------------------------
 def collect_new(
     watch: dict[str, Any], log: list[str], filters: dict[str, Any]
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """New (un-archived) videos for a watch, filtered. Returns (entries, stats)."""
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """New (un-archived) videos for a watch, filtered. Returns (entries, stats).
+
+    `stats["errors"]` holds the reasons when a listing broke: whatever could be
+    listed is still returned, so one failing tab doesn't hold back the other."""
     after = (watch.get("date_after") or "").replace("-", "")
     exclude_shorts = bool(filters.get("exclude_shorts"))
     archived = _archive_ids()
@@ -531,6 +583,7 @@ def collect_new(
     seen: set[str] = set()
     listed = 0
     rejected = 0
+    errors: list[str] = []
 
     def keep(e: dict[str, Any]) -> bool:
         nonlocal rejected
@@ -542,7 +595,7 @@ def collect_new(
     for src in _watch_sources(watch["url"], exclude_shorts):
         candidates = [
             e
-            for e in _flat_list(src, log)
+            for e in _flat_list(src, log, errors)
             if e.get("id") and e["id"] not in archived and e["id"] not in seen
         ]
         listed += len(candidates)
@@ -579,19 +632,26 @@ def collect_new(
                         out.append(e)
         finally:
             cookies.commit(cookie)
-    return out, {"listed": listed, "rejected": rejected}
+    return out, {"listed": listed, "rejected": rejected, "errors": errors}
 
 
 def seed_archive(watch: dict[str, Any], log: list[str]) -> list[dict[str, Any]]:
-    """Record a watch's existing videos into the archive WITHOUT downloading."""
+    """Record a watch's existing videos into the archive WITHOUT downloading.
+
+    Raises ListingError when the listing broke. Seeding from a partial list would
+    leave the missing videos looking "new", and the next check would download the
+    back-catalogue the user asked to skip."""
     f = watch_filters(watch)
     exclude_shorts = bool(f.get("exclude_shorts"))
     exclude_lives = bool(f.get("exclude_lives"))
     entries: list[dict[str, Any]] = []
+    errors: list[str] = []
     for src in _watch_sources(watch["url"], exclude_shorts):
         entries.extend(
-            e for e in _flat_list(src, log) if not (exclude_lives and _is_live_entry(e))
+            e for e in _flat_list(src, log, errors) if not (exclude_lives and _is_live_entry(e))
         )
+    if errors:
+        raise ListingError(errors[0])
     with store.ARCHIVE_FILE.open("a", encoding="utf-8") as f2:
         for entry in entries:
             if entry.get("id"):

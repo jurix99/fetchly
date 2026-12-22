@@ -79,10 +79,11 @@ async def preview_filters(req: PreviewFiltersRequest) -> JSONResponse:
     f = dict(DEFAULT_FILTERS)
     f.update(req.filters.model_dump())
     log: list[str] = []
+    errors: list[str] = []
     entries: list[dict[str, Any]] = []
     seen: set[str] = set()
     for src in ytsrc._watch_sources(url, exclude_shorts=False):
-        for e in ytsrc._flat_list(src, log):
+        for e in ytsrc._flat_list(src, log, errors):
             if e.get("id") and e["id"] not in seen:
                 seen.add(e["id"])
                 entries.append(e)
@@ -90,6 +91,8 @@ async def preview_filters(req: PreviewFiltersRequest) -> JSONResponse:
                 break
         if len(entries) >= 30:
             break
+    if errors and not entries:
+        return JSONResponse({"error": ytsrc.explain_listing_error(errors[0])}, status_code=502)
     entries = entries[:30]
     kept = 0
     rejections: list[dict[str, str]] = []

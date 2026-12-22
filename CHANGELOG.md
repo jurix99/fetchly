@@ -25,6 +25,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   and a run of failures no longer counts towards the date cutoff.
 - An URL that lists nothing now fails the job instead of quietly completing
   with 0 files.
+- **A source that can't be read says so.** When YouTube was unreachable, asked
+  for cookies or rate-limited the server, a check listed nothing and the
+  subscription still showed as freshly synced. The card now shows the source as
+  broken, with what to do about it, yt-dlp's own message and the last time it
+  worked; the Sources view and the sidebar count the broken ones. A channel that
+  simply has no Shorts tab stays healthy.
+- **Adding a channel for "future videos only" can no longer download all of it.**
+  If the listing failed at that moment, the subscription was marked as seeded
+  with nothing recorded, and the next check took the whole back-catalogue for new
+  videos. A failed seed is now retried.
+- Failed downloads of a subscription are counted as failed, not as filtered.
 
 ### Changed
 

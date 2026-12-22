@@ -176,7 +176,7 @@ function watchToSub(w: BackendWatch, intervalHours: number): Subscription {
     url: w.url,
     checkIntervalHours: intervalHours,
     active: w.enabled,
-    lastChecked: w.last_checked || new Date().toISOString(),
+    lastChecked: w.last_checked || "",
     dateAfter: w.date_after || "",
     // Prefer the canonical filters object; fall back to the legacy toggles so a
     // watch created before filters existed still renders correctly.
@@ -194,6 +194,15 @@ function watchToSub(w: BackendWatch, intervalHours: number): Subscription {
           matched: w.last_check.matched,
           rejectedByFilters: w.last_check.rejected_by_filters,
           downloaded: w.last_check.downloaded,
+          failed: w.last_check.failed ?? 0,
+          failure: w.last_check.failure || undefined,
+        }
+      : null,
+    error: w.last_error
+      ? {
+          message: w.last_error,
+          detail: w.last_error_detail || undefined,
+          lastSuccess: w.last_success || undefined,
         }
       : null,
     defaultQuality: qualityToFrontend(w.quality),
