@@ -65,6 +65,8 @@ async def add_watch(req: WatchRequest) -> JSONResponse:
         filters["exclude_shorts"],
         filters["exclude_lives"],
         filters=filters,
+        fmt=req.format,
+        check_interval_minutes=req.check_interval_minutes,
     )
     threading.Thread(target=watches.run_check, args=(watch,), daemon=True).start()
     return JSONResponse(_watch_public(watch))
@@ -141,6 +143,9 @@ async def update_watch(watch_id: str, req: WatchUpdate) -> JSONResponse:
         fields["enabled"] = req.enabled
     if req.quality is not None:
         fields["quality"] = req.quality or None
+    for key in ("format", "check_interval_minutes"):
+        if key in req.model_fields_set:
+            fields[key] = getattr(req, key)
     if req.subfolder is not None:
         fields["subfolder"] = req.subfolder.strip()
     if req.date_after is not None:

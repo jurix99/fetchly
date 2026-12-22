@@ -167,14 +167,16 @@ function jobToDownload(j: BackendJob): DownloadItem {
   }
 }
 
-function watchToSub(w: BackendWatch, intervalHours: number): Subscription {
+/** `defaults` fills what the subscription doesn't override, so the card shows what
+ *  will really be downloaded. */
+function watchToSub(w: BackendWatch, defaults: BackendSettings | null): Subscription {
   return {
     id: w.id,
     type: /list=|playlist/i.test(w.url) ? "playlist" : "channel",
     name: w.title || channelHandle(w.url),
     avatar: w.thumbnail || "",
     url: w.url,
-    checkIntervalHours: intervalHours,
+    checkIntervalMinutes: w.check_interval_minutes ?? null,
     active: w.enabled,
     lastChecked: w.last_checked || new Date().toISOString(),
     dateAfter: w.date_after || "",
@@ -196,8 +198,8 @@ function watchToSub(w: BackendWatch, intervalHours: number): Subscription {
           downloaded: w.last_check.downloaded,
         }
       : null,
-    defaultQuality: qualityToFrontend(w.quality),
-    defaultFormat: "MP4",
+    defaultQuality: qualityToFrontend(w.quality || defaults?.default_quality),
+    defaultFormat: w.format || defaults?.default_format || "MP4",
     podcastFeed: w.podcast_feed ?? false,
   }
 }
@@ -216,10 +218,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [restoredCount, setRestoredCount] = useState(0)
   const [digestNewCount, setDigestNewCount] = useState(0)
   // Local-only settings the backend doesn't persist.
-  const [local, setLocal] = useState<Partial<Settings> & { checkIntervalHours?: number }>({
-    defaultFormat: "MP4",
-    // maxConcurrent is backend-persisted; leave it unset so the saved value wins.
-    bandwidthLimit: "",
+  const [local, setLocal] = useState<Partial<Settings>>({
+    // maxConcurrent and bandwidthLimit are backend-persisted; leave them unset so
+    // the saved values win.
     subtitles: { enabled: false, languages: [], embed: false },
     embedMetadata: false,
     embedThumbnail: true,
@@ -296,13 +297,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const dismissRestored = useCallback(() => setRestoredCount(0), [])
 
-  const intervalHours = Math.max(1, Math.round((bset?.watch_interval_minutes ?? 60) / 60))
-
   const settings: Settings = useMemo(
     () => ({
       downloadDir: bset?.download_dir || "/downloads",
+      checkIntervalMinutes: bset?.watch_interval_minutes ?? 30,
       defaultQuality: qualityToFrontend(bset?.default_quality),
-      defaultFormat: local.defaultFormat || "MP4",
+      defaultFormat: bset?.default_format || "MP4",
       filenameTemplate: local.filenameTemplate || "",
       organizeBySubfolder: bset ? bset.organize !== "flat" : true,
       // Media options are now backend-persisted; prefer the saved value (bset),
@@ -327,10 +327,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       downloadArchive: bset?.download_archive ?? local.downloadArchive ?? true,
       nfoExport: bset?.nfo_export ?? !!local.nfoExport,
       theme: local.theme || "dark",
-      // extra (read by settings-view)
-      ...( { checkIntervalHours: local.checkIntervalHours ?? intervalHours } as object),
     }),
-    [bset, local, intervalHours],
+    [bset, local],
   )
 
   const downloads = useMemo(
@@ -355,8 +353,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [downloads],
   )
   const subscriptions = useMemo(
-    () => watches.map((w) => watchToSub(w, intervalHours)),
-    [watches, intervalHours],
+    () => watches.map((w) => watchToSub(w, bset)),
+    [watches, bset],
   )
 
   // Per-watch sync progress for the Abonnements card. Each subscription now
@@ -573,22 +571,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toast.success("Terminés masqués")
   }, [jobs])
 
+  // Every setting goes through here, so one that isn't saved never looks saved.
+  const persistSettings = useCallback((b: Parameters<typeof backend.saveSettings>[0]) => {
+    backend
+      .saveSettings(b)
+      .then((saved) => {
+        if (!saved.default_quality) throw new Error("not a settings payload") // HTTP error body
+        setBset(saved)
+      })
+      .catch(() =>
+        toast.error("Réglage non enregistré", { description: "Le serveur ne l'a pas accepté. Réessayez." }),
+      )
+  }, [])
   const setMaxConcurrent = useCallback((n: number) => {
     setLocal((l) => ({ ...l, maxConcurrent: n }))
-    backend.saveSettings({ max_concurrent: Math.max(1, n) }).then(setBset).catch(() => {})
-  }, [])
+    persistSettings({ max_concurrent: Math.max(1, n) })
+  }, [persistSettings])
   const setBandwidthLimit = useCallback((n: number) => {
     setLocal((l) => ({ ...l, bandwidthLimit: n ? String(n) : "" }))
-    backend.saveSettings({ bandwidth_limit: n > 0 ? n : 0 }).then(setBset).catch(() => {})
-  }, [])
+    persistSettings({ bandwidth_limit: n > 0 ? n : 0 })
+  }, [persistSettings])
 
-  const updateSettings = useCallback((patch: Partial<Settings> & { checkIntervalHours?: number }) => {
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
     setLocal((l) => ({ ...l, ...patch }))
     const b: Record<string, unknown> = {}
     if (patch.defaultQuality) b.default_quality = qualityToBackend(patch.defaultQuality)
+    if (patch.defaultFormat) b.default_format = patch.defaultFormat
     if (patch.organizeBySubfolder !== undefined) b.organize = patch.organizeBySubfolder ? "playlist" : "flat"
-    if (patch.checkIntervalHours !== undefined)
-      b.watch_interval_minutes = Math.max(1, Math.round(patch.checkIntervalHours * 60))
+    if (patch.checkIntervalMinutes) b.watch_interval_minutes = patch.checkIntervalMinutes
     // Media options → backend keys.
     if (patch.subtitles) {
       b.subtitles = !!patch.subtitles.enabled
@@ -602,8 +612,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (patch.sponsorBlockMode !== undefined) b.sponsorblock_mode = patch.sponsorBlockMode
     if (patch.downloadArchive !== undefined) b.download_archive = patch.downloadArchive
     if (patch.nfoExport !== undefined) b.nfo_export = patch.nfoExport
-    if (Object.keys(b).length) backend.saveSettings(b).then(setBset).catch(() => {})
-  }, [])
+    if (Object.keys(b).length) persistSettings(b)
+  }, [persistSettings])
 
   // --- subscription actions ---
   const toggleSubscription = useCallback(
@@ -639,19 +649,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (id: string, patch: Partial<Subscription>) => {
       const b: Record<string, unknown> = {}
       if (patch.defaultQuality) b.quality = qualityToBackend(patch.defaultQuality)
+      if (patch.defaultFormat) b.format = patch.defaultFormat
+      if (patch.checkIntervalMinutes !== undefined)
+        b.check_interval_minutes = patch.checkIntervalMinutes
       if (patch.dateAfter !== undefined) b.date_after = patch.dateAfter
       if (patch.podcastFeed !== undefined) b.podcast_feed = patch.podcastFeed
       // Send the whole canonical filters object (the editor holds the full set).
       if (patch.filters) b.filters = filtersToBackend(patch.filters)
-      const ops: Promise<unknown>[] = []
-      if (Object.keys(b).length) ops.push(backend.patchWatch(id, b))
-      if (patch.checkIntervalHours !== undefined)
-        ops.push(
-          backend
-            .saveSettings({ watch_interval_minutes: Math.max(1, Math.round(patch.checkIntervalHours * 60)) })
-            .then(setBset),
-        )
-      Promise.all(ops).then(() => refreshWatches())
+      if (Object.keys(b).length) backend.patchWatch(id, b).then(() => refreshWatches())
     },
     [refreshWatches],
   )
@@ -670,6 +675,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         .addWatch({
           url: sub.url,
           quality: qualityToBackend(sub.defaultQuality),
+          format: sub.defaultFormat,
+          check_interval_minutes: sub.checkIntervalMinutes,
           backfill: opts?.backfill ?? true,
           subfolder: "",
           date_after: opts?.dateAfter ?? "",

@@ -92,7 +92,7 @@ export function ChannelDialog({
       name: channel.name,
       avatar: channel.avatar,
       url: channel.url,
-      checkIntervalHours: 12,
+      checkIntervalMinutes: null,
       active: true,
       lastChecked: new Date().toISOString(),
       filters: {

@@ -11,7 +11,7 @@ import { useStore } from "@/components/store-provider"
 import { CookiesCard } from "@/components/cookies-card"
 import { DiskCard } from "@/components/disk-card"
 import { NotificationsCard } from "@/components/notifications-card"
-import { QualitySelect, FormatSelect } from "@/components/option-selects"
+import { QualitySelect, FormatSelect, IntervalSelect } from "@/components/option-selects"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -72,15 +72,11 @@ export function SettingsView() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="dir">Dossier de téléchargement</Label>
-            <Input
-              id="dir"
-              value={settings.downloadDir}
-              onChange={(e) => updateSettings({ downloadDir: e.target.value })}
-              placeholder="/downloads"
-            />
+            <p className="text-sm font-medium">Dossier de téléchargement</p>
+            <p className="break-all rounded-md bg-muted/50 px-3 py-2 font-mono text-sm">{settings.downloadDir}</p>
             <p className="text-xs text-muted-foreground">
-              Chemin dans le conteneur (monté sur votre machine via Docker).
+              Chemin dans le conteneur. Pour enregistrer ailleurs sur votre machine, changez le volume
+              correspondant dans docker-compose.yml.
             </p>
           </div>
           <Separator />
@@ -124,7 +120,7 @@ export function SettingsView() {
               max={6}
               step={1}
               value={[maxConcurrent]}
-              onValueChange={([v]) => setMaxConcurrent(v)}
+              onValueChange={(v) => setMaxConcurrent(Array.isArray(v) ? v[0] : (v as number))}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -137,13 +133,14 @@ export function SettingsView() {
               onChange={(e) => setBandwidthLimit(Number(e.target.value))}
             />
           </div>
-          <Row title="Intervalle de vérification des abonnements" description="Toutes les N heures">
-            <Input
-              type="number"
-              min={1}
-              className="w-24"
-              value={Math.max(1, Math.round((settings as any).checkIntervalHours ?? 1))}
-              onChange={(e) => updateSettings({ checkIntervalHours: Number(e.target.value) } as any)}
+          <Row
+            title="Vérifier les abonnements toutes les"
+            description="Modifiable pour chaque abonnement"
+          >
+            <IntervalSelect
+              value={settings.checkIntervalMinutes}
+              onChange={(v) => v && updateSettings({ checkIntervalMinutes: v })}
+              size="sm"
             />
           </Row>
         </CardContent>
@@ -214,7 +211,7 @@ export function SettingsView() {
 
       <p className="flex items-center gap-1.5 text-center text-xs text-muted-foreground">
         <SettingsIcon className="size-3.5" />
-        Les réglages pris en charge par le backend sont enregistrés automatiquement.
+        Les réglages sont enregistrés automatiquement.
       </p>
         </TabsContent>
 

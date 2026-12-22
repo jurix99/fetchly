@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
-import { QualitySelect, FormatSelect } from "@/components/option-selects"
+import { QualitySelect, FormatSelect, IntervalSelect } from "@/components/option-selects"
 
 const EMPTY_FILTERS: SubscriptionFilters = {
   excludeShorts: false,
@@ -69,8 +69,8 @@ export function SubscriptionEditor({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const { updateSubscription } = useStore()
-  const [interval, setIntervalHours] = useState(6)
+  const { updateSubscription, settings } = useStore()
+  const [interval, setIntervalMinutes] = useState<number | null>(null)
   const [quality, setQuality] = useState("Auto")
   const [format, setFormat] = useState("MP4")
   const [dateAfter, setDateAfter] = useState("")
@@ -83,7 +83,7 @@ export function SubscriptionEditor({
 
   useEffect(() => {
     if (!subscription) return
-    setIntervalHours(subscription.checkIntervalHours)
+    setIntervalMinutes(subscription.checkIntervalMinutes)
     setQuality(subscription.defaultQuality)
     setFormat(subscription.defaultFormat)
     setDateAfter(subscription.dateAfter ?? "")
@@ -117,10 +117,13 @@ export function SubscriptionEditor({
 
   function save() {
     if (!subscription) return
+    // Quality and format show the global setting when the subscription has none of
+    // its own: only send them if they were changed, or saving a filter would freeze
+    // them here.
     updateSubscription(subscription.id, {
-      checkIntervalHours: interval,
-      defaultQuality: quality,
-      defaultFormat: format,
+      checkIntervalMinutes: interval,
+      ...(quality !== subscription.defaultQuality && { defaultQuality: quality }),
+      ...(format !== subscription.defaultFormat && { defaultFormat: format }),
       dateAfter,
       filters,
       podcastFeed,
@@ -138,14 +141,12 @@ export function SubscriptionEditor({
 
         <div className="flex flex-col gap-4 py-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sub-interval">Vérifier toutes les (h)</Label>
-            <Input
+            <Label htmlFor="sub-interval">Vérifier toutes les</Label>
+            <IntervalSelect
               id="sub-interval"
-              type="number"
-              min={1}
               value={interval}
-              onChange={(e) => setIntervalHours(Number(e.target.value))}
-              className="w-32"
+              onChange={setIntervalMinutes}
+              inherited={settings.checkIntervalMinutes}
             />
           </div>
 

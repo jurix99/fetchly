@@ -77,7 +77,9 @@ def run_check(watch: dict[str, Any]) -> None:
 
 def _do_check(watch: dict[str, Any]) -> None:
     store.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    quality = watch.get("quality") or store.get_settings()["default_quality"]
+    settings = store.get_settings()
+    quality = watch.get("quality") or settings["default_quality"]
+    fmt = watch.get("format") or settings["default_format"]
     log: list[str] = []
 
     # First run with backfill disabled: just mark existing videos as seen.
@@ -127,6 +129,7 @@ def _do_check(watch: dict[str, Any]) -> None:
             filters=filters,
             title=entry.get("title", ""),
             thumbnail=ytsrc._entry_thumb(entry),
+            fmt=fmt,
         )
         job_list.append(job)
     jobs._prune_jobs()
@@ -178,6 +181,20 @@ def _do_check(watch: dict[str, Any]) -> None:
     _release_memory()
 
 
+def _is_due(watch: dict[str, Any], default_minutes: int) -> bool:
+    """Whether a watch's own interval (or else the global one) has elapsed."""
+    if not watch.get("enabled", True):
+        return False
+    last = watch.get("last_checked")
+    if not last:
+        return True
+    minutes = watch.get("check_interval_minutes") or default_minutes
+    try:
+        return datetime.fromisoformat(last) <= datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    except ValueError:
+        return True
+
+
 def _scheduler_loop() -> None:
     """Wake once a minute and check any watch whose interval has elapsed."""
     while True:
@@ -190,18 +207,8 @@ def _scheduler_loop() -> None:
             except Exception as exc:  # noqa: BLE001
                 print(f"[scheduler] digest e-mail: {exc}", flush=True)
             interval = store.get_settings()["watch_interval_minutes"]
-            cutoff = datetime.now(timezone.utc) - timedelta(minutes=interval)
             for watch in store.list_watches():
-                if not watch.get("enabled", True):
-                    continue
-                last = watch.get("last_checked")
-                due = True
-                if last:
-                    try:
-                        due = datetime.fromisoformat(last) <= cutoff
-                    except ValueError:
-                        due = True
-                if due:
+                if _is_due(watch, interval):
                     run_check(watch)
         except Exception as exc:  # noqa: BLE001
             print(f"[scheduler] error: {exc}", flush=True)

@@ -25,6 +25,7 @@ _VIDEOS_LOCK = threading.Lock()
 #   "flat"     -> <title>
 DEFAULTS: dict[str, Any] = {
     "default_quality": "1080",
+    "default_format": "MP4",  # MP4 | MKV | MP3 | M4A
     "watch_interval_minutes": 30,
     "organize": "playlist",
     "max_concurrent": 3,  # how many videos a backfill downloads in parallel
@@ -84,6 +85,8 @@ DEFAULTS: dict[str, Any] = {
         "output_language": "auto",  # auto (= content language) | fr | en | …
     },
 }
+
+FORMATS = ("MP4", "MKV", "MP3", "M4A")
 
 # Media keys that are plain on/off toggles.
 _MEDIA_BOOL_KEYS = {
@@ -253,7 +256,8 @@ def insecure_model_download() -> bool:
 def get_settings() -> dict[str, Any]:
     cfg = get_config()
     keys = [
-        "default_quality", "watch_interval_minutes", "organize", "max_concurrent",
+        "default_quality", "default_format", "watch_interval_minutes", "organize",
+        "max_concurrent",
         "subtitles", "subtitle_langs", "embed_subtitles", "embed_thumbnail",
         "embed_metadata", "embed_chapters", "sponsorblock", "sponsorblock_mode",
         "bandwidth_limit", "download_archive", "min_free_gb", "nfo_export",
@@ -267,11 +271,14 @@ def update_settings(
     organize: str | None = None,
     max_concurrent: int | None = None,
     media: dict[str, Any] | None = None,
+    default_format: str | None = None,
 ) -> dict[str, Any]:
     with _LOCK:
         cfg = _read()
         if default_quality:
             cfg["default_quality"] = default_quality
+        if default_format in FORMATS:
+            cfg["default_format"] = default_format
         if watch_interval_minutes is not None:
             cfg["watch_interval_minutes"] = max(1, int(watch_interval_minutes))
         if organize in ("uploader", "playlist", "flat"):
@@ -348,6 +355,8 @@ def add_watch(
     exclude_shorts: bool = False,
     exclude_lives: bool = False,
     filters: dict[str, Any] | None = None,
+    fmt: str | None = None,
+    check_interval_minutes: int | None = None,
 ) -> dict[str, Any]:
     with _LOCK:
         cfg = _read()
@@ -355,6 +364,8 @@ def add_watch(
             "id": str(uuid.uuid4()),
             "url": url,
             "quality": quality,  # None -> resolve to default at check time
+            "format": fmt,  # None -> default_format
+            "check_interval_minutes": check_interval_minutes,  # None -> watch_interval_minutes
             "subfolder": subfolder,  # optional destination folder under /downloads
             "date_after": date_after,  # ISO date; only sync newer uploads
             # Legacy mirror of the two toggles (some readers still use them);

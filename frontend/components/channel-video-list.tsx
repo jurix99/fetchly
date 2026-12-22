@@ -125,7 +125,7 @@ export function ChannelVideoList(props: Props) {
       name: followName,
       avatar,
       url,
-      checkIntervalHours: 12,
+      checkIntervalMinutes: null,
       active: true,
       lastChecked: new Date().toISOString(),
       filters: {

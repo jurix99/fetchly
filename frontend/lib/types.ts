@@ -104,7 +104,7 @@ export interface Subscription {
   name: string
   avatar: string
   url: string
-  checkIntervalHours: number
+  checkIntervalMinutes: number | null // null = follows the global setting
   active: boolean
   lastChecked: string
   dateAfter?: string // ISO "YYYY-MM-DD"; only sync uploads on/after this date
@@ -116,7 +116,8 @@ export interface Subscription {
 }
 
 export interface Settings {
-  downloadDir: string
+  downloadDir: string // read-only: the container path, mapped in docker-compose.yml
+  checkIntervalMinutes: number
   defaultQuality: string
   defaultFormat: string
   filenameTemplate: string

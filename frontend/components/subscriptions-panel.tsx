@@ -48,6 +48,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SubscriptionEditor } from "@/components/subscription-editor"
+import { formatInterval } from "@/components/option-selects"
 
 type SortKey = "recent" | "alpha"
 
@@ -66,6 +67,7 @@ export function SubscriptionsPanel({ onAddSource }: { onAddSource?: (url?: strin
     toggleSubscription,
     checkSubscriptionNow,
     removeSubscription,
+    settings,
   } = useStore()
   const [editing, setEditing] = useState<Subscription | null>(null)
   const [removing, setRemoving] = useState<Subscription | null>(null)
@@ -194,7 +196,7 @@ export function SubscriptionsPanel({ onAddSource }: { onAddSource?: (url?: strin
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <ClockIcon className="size-3.5" />
-                    Toutes les {sub.checkIntervalHours} h
+                    Toutes les {formatInterval(sub.checkIntervalMinutes ?? settings.checkIntervalMinutes)}
                   </span>
                   <span>Sync {timeAgo(sub.lastChecked)}</span>
                   <span>
