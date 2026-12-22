@@ -28,12 +28,14 @@ services:
       # Refresh yt-dlp on every start: YouTube breaks older releases
       # regularly, and the version baked into the image ages. 0 pins it.
       - YTDLP_AUTO_UPDATE=1
+      # Ask for a password. It can also be set in the interface: Réglages > Accès.
+      # - FETCHLY_PASSWORD=change-me
     volumes:
       - /volume1/docker/fetchly/downloads:/downloads
       - /volume1/docker/fetchly/config:/config
       - /volume1/docker/fetchly/cookies:/cookies:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:6776/api/settings', timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:6776/api/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3

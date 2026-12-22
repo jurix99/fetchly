@@ -621,12 +621,33 @@ export interface ChannelVideosResult {
   error?: string
 }
 
+/** The optional password in front of the app. */
+export interface AuthStatus {
+  enabled: boolean
+  authenticated: boolean
+  /** Set by FETCHLY_PASSWORD: can't be changed from the interface. */
+  managed_by_env: boolean
+  min_length: number
+}
+
+/** Fired when the server answers 401: the session ended, or the password was changed
+ *  from another device. AuthGate listens, and shows the login screen. */
+export const SESSION_LOST = "fetchly:session-lost"
+
+/** Throws, like a network failure would: callers expect data, not an error body. */
+function checkSession(res: Response) {
+  if (res.status !== 401) return
+  window.dispatchEvent(new Event(SESSION_LOST))
+  throw new Error("Session terminée")
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: { "Content-Type": "application/json" },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
+  checkSession(res)
   return res.json().catch(() => ({})) as Promise<T>
 }
 
@@ -644,6 +665,7 @@ async function callSignal<T>(
     body: body !== undefined ? JSON.stringify(body) : undefined,
     signal,
   })
+  checkSession(res)
   return res.json().catch(() => ({})) as Promise<T>
 }
 
@@ -654,6 +676,20 @@ export interface JobActionResult {
 }
 
 export const backend = {
+  // --- access ---
+  authStatus: () => call<AuthStatus>("GET", "/api/auth/status"),
+  login: (password: string) =>
+    call<AuthStatus | { error?: string }>("POST", "/api/auth/login", { password }),
+  logout: () => call<{ ok: boolean }>("POST", "/api/auth/logout"),
+  setPassword: (current: string, next: string) =>
+    call<AuthStatus | { error?: string }>("POST", "/api/auth/password", {
+      current,
+      new: next,
+    }),
+  removePassword: (current: string) =>
+    call<AuthStatus | { error?: string }>("POST", "/api/auth/password/remove", {
+      password: current,
+    }),
   jobs: () => call<BackendJob[]>("GET", "/api/jobs"),
   jobsRestored: () => call<{ count: number; at: number }>("GET", "/api/jobs/restored"),
   jobStatus: (id: string) =>

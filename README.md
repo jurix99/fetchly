@@ -78,14 +78,21 @@ check. Tip: use a throwaway Google account.
 
 ## Security & exposure
 
-Fetchly is a **trusted-LAN, single-user** app: it ships with **no authentication
-and no CORS restrictions**, and the API can delete library entries and stream any
-downloaded file (`DELETE /api/library/{id}`, `GET /api/library/{id}/stream`).
+Fetchly is a **single-user** app. Out of the box it has **no password**: anyone who
+can reach it can read, add and delete your content.
 
-- **Do not expose it directly to the internet.** Put it behind a reverse proxy
-  (Caddy, Nginx, Traefik…) that adds TLS **and** authentication (basic auth, an
-  SSO/forward-auth, or a VPN like Tailscale/WireGuard). Keep the container bound
-  to your LAN / a private network.
+- **Set a password** in *Réglages → Accès*, or with the `FETCHLY_PASSWORD`
+  environment variable, which takes precedence. It covers the interface, the API and
+  the media files. Podcast feeds stay reachable with the token in their link, since
+  podcast apps can't log in.
+- **Forgot it?** Delete `auth.json` from the config folder and restart the container.
+- **Don't expose it directly to the internet**, even with a password. Reach it
+  through a VPN (Tailscale, WireGuard), or put a reverse proxy (Caddy, Nginx,
+  Traefik…) in front to add HTTPS, passing `X-Forwarded-Proto`. In that case, set
+  `FETCHLY_PASSWORD` before the first start, so that nobody else can do it first.
+- The container healthcheck must call `/api/health`, the one address that answers
+  without a session. If your compose file still calls `/api/settings`, the container
+  shows as unhealthy once a password is set.
 - Model downloads (Whisper / embeddings) verify TLS by default. On a network with
   a TLS-intercepting proxy you can opt in to relaxed verification **for the
   download only** with `insecure_model_download` (config) or

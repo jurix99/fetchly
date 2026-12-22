@@ -7,6 +7,7 @@ import {
   SlidersHorizontalIcon,
 } from "lucide-react"
 
+import { AccessCard } from "@/components/access-card"
 import { useStore } from "@/components/store-provider"
 import { CookiesCard } from "@/components/cookies-card"
 import { DiskCard } from "@/components/disk-card"
@@ -197,6 +198,8 @@ export function SettingsView() {
           </Row>
         </CardContent>
       </Card>
+
+      <AccessCard />
 
       <IndexCard />
 

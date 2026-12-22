@@ -10,6 +10,7 @@ modules, and runs startup. All behaviour lives in focused modules:
   pipeline.py           processor/output event bus
   plugins/              plugin system (base contracts, registry)
   plugins/builtin/      the yt-dlp source plugin (the ONLY yt_dlp importer)
+  auth.py               optional password in front of everything
   routes/               HTTP endpoints (thin; delegate to the modules above)
 
 See docs/PLUGINS.md for the plugin architecture.
@@ -20,11 +21,12 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from . import db, generate, jobs, library, store, transcribe, watches
+from . import auth, db, generate, jobs, library, store, transcribe, watches
 from .plugins.registry import registry
 from .runtime import DOWNLOAD_DIR, WEB_DIR
 from .routes import (
     annotations,
+    auth as auth_routes,
     content,
     digest as digest_routes,
     downloads,
@@ -43,6 +45,9 @@ from .routes import (
 
 app = FastAPI(title="Fetchly — Video Downloader", version="0.2.0")
 
+# Nothing below answers without a session once a password is set.
+app.add_middleware(auth.PasswordGate)
+
 # Serve downloaded media so videos/thumbnails can be browsed from the UI.
 app.mount("/media", StaticFiles(directory=str(DOWNLOAD_DIR)), name="media")
 
@@ -50,13 +55,14 @@ app.mount("/media", StaticFiles(directory=str(DOWNLOAD_DIR)), name="media")
 for module in (
     downloads, watches_routes, content, settings, files, system, plugins,
     library_routes, transcripts, search, intelligence, generate_routes,
-    digest_routes, annotations, feeds,
+    digest_routes, annotations, feeds, auth_routes,
 ):
     app.include_router(module.router)
 
 
 @app.on_event("startup")
 def _on_startup() -> None:
+    auth.load()
     db.init()
     # Sweep index rows orphaned by crashes or off-band file removal (keepLastN),
     # so the KNN isn't polluted by vectors pointing at gone contents.

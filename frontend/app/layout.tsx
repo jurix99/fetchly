@@ -7,6 +7,7 @@ import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
+import { AuthGate } from '@/components/auth-gate'
 import { StoreProvider } from '@/components/store-provider'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/sonner'
@@ -42,12 +43,14 @@ export default function RootLayout({
     >
       <body className="font-sans antialiased bg-background text-foreground">
         <ThemeProvider>
-          <StoreProvider>
-            <TooltipProvider delay={200}>
-              {children}
-              <Toaster position="bottom-right" />
-            </TooltipProvider>
-          </StoreProvider>
+          <AuthGate>
+            <StoreProvider>
+              <TooltipProvider delay={200}>
+                {children}
+                <Toaster position="bottom-right" />
+              </TooltipProvider>
+            </StoreProvider>
+          </AuthGate>
         </ThemeProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
