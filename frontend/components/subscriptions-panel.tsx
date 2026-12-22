@@ -82,11 +82,10 @@ export function SubscriptionsPanel({ onAddSource }: { onAddSource?: (url?: strin
         a.name.localeCompare(b.name, "fr", { sensitivity: "base" })
       )
     }
-    // "recent": most recently checked first.
-    return [...filtered].sort(
-      (a, b) => new Date(b.lastChecked).getTime() - new Date(a.lastChecked).getTime()
-    )
+    // "recent": most recently checked first (ISO dates sort as text).
+    return [...filtered].sort((a, b) => b.lastChecked.localeCompare(a.lastChecked))
   }, [subscriptions, sort, showChannels, showPlaylists])
+  const broken = subscriptions.filter((s) => s.active && s.error).length
 
   if (subscriptions.length === 0) {
     return (
@@ -111,6 +110,7 @@ export function SubscriptionsPanel({ onAddSource }: { onAddSource?: (url?: strin
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground">
           {visible.length} sur {subscriptions.length} abonnement{subscriptions.length > 1 ? "s" : ""}
+          {broken > 0 && <span className="text-destructive"> · {broken} en panne</span>}
         </span>
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -196,18 +196,26 @@ export function SubscriptionsPanel({ onAddSource }: { onAddSource?: (url?: strin
                     <ClockIcon className="size-3.5" />
                     Toutes les {sub.checkIntervalHours} h
                   </span>
-                  <span>Sync {timeAgo(sub.lastChecked)}</span>
+                  <span>
+                    {sub.lastChecked ? `Vérifié ${timeAgo(sub.lastChecked)}` : "Pas encore vérifié"}
+                  </span>
                   <span>
                     {sub.defaultQuality} · {sub.defaultFormat}
                   </span>
                 </div>
-                {sub.lastCheck && (sub.lastCheck.listed > 0 || sub.lastCheck.downloaded > 0) && (
+                {!sub.error && sub.lastCheck && sub.lastCheck.listed > 0 && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     {sub.lastCheck.listed} listée{sub.lastCheck.listed > 1 ? "s" : ""} ·{" "}
                     {sub.lastCheck.rejectedByFilters} filtrée
                     {sub.lastCheck.rejectedByFilters > 1 ? "s" : ""} ·{" "}
                     {sub.lastCheck.downloaded} téléchargée
                     {sub.lastCheck.downloaded > 1 ? "s" : ""}
+                    {sub.lastCheck.failed > 0 && (
+                      <span className="text-destructive" title={sub.lastCheck.failure}>
+                        {" "}
+                        · {sub.lastCheck.failed} en échec
+                      </span>
+                    )}
                   </p>
                 )}
               </div>
@@ -219,6 +227,31 @@ export function SubscriptionsPanel({ onAddSource }: { onAddSource?: (url?: strin
                 />
               </div>
             </div>
+
+            {/* The source itself is unreadable: say it, say why, say since when.
+                "Vérifier maintenant" below is the retry. */}
+            {sub.error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-xs"
+              >
+                <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="font-medium text-destructive">
+                    Source en panne
+                    {sub.error.lastSuccess &&
+                      ` · dernière lecture réussie ${timeAgo(sub.error.lastSuccess)}`}
+                  </p>
+                  <p>{sub.error.message}</p>
+                  {sub.error.detail && (
+                    <details className="text-muted-foreground">
+                      <summary className="cursor-pointer">Détail technique</summary>
+                      <p className="mt-1 break-words font-mono text-[11px]">{sub.error.detail}</p>
+                    </details>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Backfill/sync state (watch jobs are hidden from the Téléchargements
                 tab, so surface them here). Only call it a "download" when a video

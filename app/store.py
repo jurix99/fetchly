@@ -372,6 +372,11 @@ def add_watch(
             "total": 0,
             "last_checked": None,
             "last_result": "Never checked",
+            # Health: why the last listing broke ("" = fine), yt-dlp's raw message,
+            # and when the source could last be read.
+            "last_error": "",
+            "last_error_detail": "",
+            "last_success": None,
             # Effect of the filters at the last check (see main._do_watch_check).
             "last_check": None,
             "output_dir": "",  # where files landed (for keepLastN across checks)

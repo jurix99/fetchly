@@ -75,6 +75,29 @@ def run_check(watch: dict[str, Any]) -> None:
             _ACTIVE_WATCHES.discard(wid)
 
 
+def _health(broken: str = "") -> dict[str, Any]:
+    """A watch's health fields after a check: fine, or broken for the given reason.
+    A broken check leaves `last_success` alone, so the UI can say since when."""
+    now = _now_iso()
+    if not broken:
+        return {"last_checked": now, "last_success": now, "last_error": "", "last_error_detail": ""}
+    return {
+        "last_checked": now,
+        "last_error": ytsrc.explain_listing_error(broken),
+        # yt-dlp ends its messages with bug-report instructions; not useful here.
+        "last_error_detail": broken.split("; please report this issue")[0][:500],
+    }
+
+
+def _failure_reason(job: jobs.Job) -> str:
+    """Why a watch job produced nothing, from its log (the per-video reason) or
+    its error (nothing could even be attempted)."""
+    for line in job.log:
+        if line.startswith("Failed: "):
+            return line.removeprefix("Failed: ")
+    return job.error
+
+
 def _do_check(watch: dict[str, Any]) -> None:
     store.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     quality = watch.get("quality") or store.get_settings()["default_quality"]
@@ -96,21 +119,26 @@ def _do_check(watch: dict[str, Any]) -> None:
                 thumbnail=ytsrc.fetch_channel_avatar(watch["url"], log) or watch.get("thumbnail", ""),
                 synced=len(videos),
                 total=len(videos),
-                last_checked=_now_iso(),
                 last_result=f"Seeded {len(videos)} existing (new only from now)",
+                **_health(),
             )
         except Exception as exc:  # noqa: BLE001
+            # `seeded` stays False: the next check seeds again instead of taking
+            # the whole back-catalogue for new videos.
             store.update_watch(
-                watch["id"], last_checked=_now_iso(), last_result=f"Seed error: {exc}"
+                watch["id"], last_result=f"Seed error: {exc}", **_health(broken=str(exc))
             )
         return
 
     filters = ytsrc.watch_filters(watch)
     try:
         to_dl, stats = ytsrc.collect_new(watch, log, filters)
+        broken = stats["errors"][0] if stats["errors"] else ""
     except Exception as exc:  # noqa: BLE001
+        to_dl, broken = [], str(exc)
+    if broken and not to_dl:
         store.update_watch(
-            watch["id"], last_checked=_now_iso(), last_result=f"Check error: {exc}"
+            watch["id"], last_result=f"Check error: {broken}", **_health(broken=broken)
         )
         return
 
@@ -139,14 +167,27 @@ def _do_check(watch: dict[str, Any]) -> None:
             pass
 
     downloaded = sum(j.downloaded for j in job_list)
-    net_rejected = sum(1 for j in job_list if j.downloaded == 0 and j.failed == 0)
+    failed_jobs = [j for j in job_list if j.failed or j.status == "error"]
+    # Only a job that ran to the end without a file was turned down by a filter; a
+    # failed, paused or cancelled one was not.
+    net_rejected = sum(
+        1 for j in job_list if j.status == "done" and j.downloaded == 0 and j.failed == 0
+    )
     last_check = {
         "listed": stats["listed"],
         "matched": max(0, len(job_list) - net_rejected),
         "rejected_by_filters": stats["rejected"] + net_rejected,
         "downloaded": downloaded,
+        "failed": len(failed_jobs),
+        "failure": _failure_reason(failed_jobs[0])[:300] if failed_jobs else "",
         "at": _now_iso(),
     }
+    if downloaded:
+        result = f"{downloaded} new"
+    elif failed_jobs:
+        result = f"{len(failed_jobs)} failed"
+    else:
+        result = "up to date"
 
     # keepLastN: prune the watch's folder to the N newest files.
     keep_n = filters.get("keep_last_n")
@@ -169,11 +210,13 @@ def _do_check(watch: dict[str, Any]) -> None:
     store.update_watch(
         watch["id"],
         seeded=True,
-        last_checked=_now_iso(),
         thumbnail=ytsrc.fetch_channel_avatar(watch["url"], log) or watch.get("thumbnail", ""),
-        last_result=f"{downloaded} new" if downloaded else "up to date",
+        last_result=result,
         last_check=last_check,
         output_dir=output_dir or watch.get("output_dir", ""),
+        # One tab can break while the other works: what was listed is downloaded,
+        # but the source isn't called healthy.
+        **_health(broken=broken),
     )
     _release_memory()
 
