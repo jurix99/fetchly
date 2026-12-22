@@ -62,6 +62,15 @@ _HL_BONUS = 0.01  # small RRF nudge when a match falls inside a user highlight
 _model: Any = None
 _model_lock = threading.Lock()
 
+# Searching never waits on a download: the first use loads the model in the
+# background, and until it is there search answers from the words alone.
+_LOAD_GRACE_S = 3.0  # enough for a model already on disk, so that first search is complete
+_LOAD_RETRY_S = 300.0  # after a failed load, don't try again on every keystroke
+_loader: threading.Thread | None = None
+_loader_started = 0.0
+_load_failed_at: float | None = None
+_loader_lock = threading.Lock()
+
 
 # --- embeddings ------------------------------------------------------------
 def _set_selected(name: str, lang: str) -> None:
@@ -99,6 +108,40 @@ def _get_model():
                     last_exc = exc
                     print(f"[indexer] embedding model {name} unavailable ({exc}); trying next", flush=True)
         raise last_exc if last_exc else RuntimeError("no embedding model available")
+
+
+def _load_in_background() -> None:
+    global _load_failed_at
+    try:
+        _get_model()
+        _load_failed_at = None
+    except Exception as exc:  # noqa: BLE001 — search keeps working without it
+        _load_failed_at = time.monotonic()
+        print(f"[indexer] no embedding model, exact-word search only ({exc})", flush=True)
+
+
+def semantic_state() -> str:
+    """Whether search can match by meaning right now: "ready", "loading" (the model
+    is on its way) or "unavailable" (no sqlite-vec, or the model can't be loaded).
+    Starts the load if needed, and waits for it a few seconds at most."""
+    global _loader, _loader_started
+    if not db.VEC_OK:
+        return "unavailable"
+    if _model is not None:
+        return "ready"
+    with _loader_lock:
+        if _loader is None or not _loader.is_alive():
+            failed_at = _load_failed_at
+            if failed_at is not None and time.monotonic() - failed_at < _LOAD_RETRY_S:
+                return "unavailable"
+            _loader = threading.Thread(target=_load_in_background, daemon=True, name="embedder")
+            _loader_started = time.monotonic()
+            _loader.start()
+        loader, deadline = _loader, _loader_started + _LOAD_GRACE_S
+    loader.join(max(0.0, deadline - time.monotonic()))
+    if _model is not None:
+        return "ready"
+    return "loading" if loader.is_alive() else "unavailable"
 
 
 def _serialize(vec) -> bytes:
@@ -464,11 +507,13 @@ def search(
     con_hits = db.fts_contents(tokens, fetch, content_id)
     note_hits = db.fts_notes(tokens, fetch, content_id)
     sem_hits: list[dict[str, Any]] = []
-    if db.VEC_OK and q.strip():
+    semantic = semantic_state()
+    if semantic == "ready" and q.strip():
         try:
             knn = db.vec_knn(embed_query(q), fetch)
             sem_hits = [h for h in knn if not content_id or h["content_id"] == content_id]
         except Exception as exc:  # noqa: BLE001 — semantic branch never breaks search
+            semantic = "unavailable"
             print(f"[indexer] semantic search failed: {exc}", flush=True)
 
     # RRF fuse the ranked lists into a per-content score; collect passages.
@@ -544,7 +589,8 @@ def search(
         "count": len(results),
         "indexed": idx.get("indexed", 0),
         "total": idx.get("total", 0),
-        "semantic": db.VEC_OK,
+        "semantic": semantic == "ready",
+        "semantic_state": semantic,
         "results": results,
     }
 

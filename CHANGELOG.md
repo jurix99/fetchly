@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   disk (`requested_downloads` first, so a merge falling back to mkv or an audio
   extraction is followed correctly), and a job where every video failed ends as
   `error` instead of `done`.
+- **One slow request no longer freezes the whole app.** Searching, previewing a
+  link, testing a provider or a notification ran on the server's main loop, so
+  everything else (video playback included) waited for them. They now run aside.
+- **Search never waits for its model.** If the embedding model couldn't be
+  downloaded, every search retried for about 40 s. It now loads in the
+  background: until then, results come from exact words, and the page says so.
+  After a failure the next attempt waits 5 minutes.
 - **Failures say why.** yt-dlp's errors are captured and surfaced on the job
   (`Failed: <title> (<reason>)`) and mirrored to stderr for `docker logs`,
   instead of being reduced to a `Skipped:` line that read like a deliberate

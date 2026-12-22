@@ -60,7 +60,7 @@ async def set_notifications(req: NotificationsRequest) -> JSONResponse:
 
 
 @router.post("/api/notifications/test")
-async def test_notifications(req: NotificationsRequest) -> JSONResponse:
+def test_notifications(req: NotificationsRequest) -> JSONResponse:
     urls = req.urls if req.urls is not None else store.get_notifications()["urls"]
     ok, message = notify.send_test(urls)
     return JSONResponse({"ok": ok, "message": message}, status_code=200 if ok else 400)

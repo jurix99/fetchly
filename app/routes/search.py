@@ -12,7 +12,7 @@ router = APIRouter()
 
 
 @router.get("/api/search")
-async def search(
+def search(
     q: str = "",
     scope: str = "all",
     limit: int = 20,
@@ -28,7 +28,8 @@ async def search(
         return JSONResponse({
             "query": q, "query_hash": "", "took_ms": 0, "count": 0,
             "indexed": stats.get("indexed", 0), "total": stats.get("total", 0),
-            "semantic": db.VEC_OK, "results": [],
+            "semantic": db.VEC_OK, "semantic_state": "ready" if db.VEC_OK else "unavailable",
+            "results": [],
         })
     return JSONResponse(indexer.search(
         q, scope=scope, limit=max(1, min(limit, 50)),
@@ -58,10 +59,10 @@ async def index_stats() -> JSONResponse:
 
 
 @router.post("/api/index/backfill")
-async def index_backfill() -> JSONResponse:
+def index_backfill() -> JSONResponse:
     return JSONResponse({"job_id": indexer.backfill(), "status": "started"})
 
 
 @router.post("/api/index/rebuild")
-async def index_rebuild() -> JSONResponse:
+def index_rebuild() -> JSONResponse:
     return JSONResponse({"job_id": indexer.rebuild(), "status": "started"})

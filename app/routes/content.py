@@ -14,7 +14,7 @@ router = APIRouter()
 
 
 @router.post("/api/extract")
-async def extract(req: ExtractRequest) -> JSONResponse:
+def extract(req: ExtractRequest) -> JSONResponse:
     if not req.url.strip():
         return JSONResponse({"error": "URL requise"}, status_code=400)
     data = ytsrc.extract_url(req.url.strip(), req.limit)
@@ -22,7 +22,7 @@ async def extract(req: ExtractRequest) -> JSONResponse:
 
 
 @router.post("/api/channel")
-async def channel_info(req: ExtractRequest) -> JSONResponse:
+def channel_info(req: ExtractRequest) -> JSONResponse:
     if not req.url.strip():
         return JSONResponse({"error": "URL requise"}, status_code=400)
     data = ytsrc.channel_info(req.url.strip())
@@ -30,7 +30,7 @@ async def channel_info(req: ExtractRequest) -> JSONResponse:
 
 
 @router.post("/api/channel/videos")
-async def channel_videos(req: ChannelVideosRequest) -> JSONResponse:
+def channel_videos(req: ChannelVideosRequest) -> JSONResponse:
     if not req.url.strip():
         return JSONResponse({"error": "URL requise"}, status_code=400)
     data = ytsrc.channel_videos(req.url.strip(), req.offset, req.limit)
@@ -38,7 +38,7 @@ async def channel_videos(req: ChannelVideosRequest) -> JSONResponse:
 
 
 @router.post("/api/search")
-async def search(req: SearchRequest) -> JSONResponse:
+def search(req: SearchRequest) -> JSONResponse:
     if not req.query.strip():
         return JSONResponse({"error": "Recherche vide"}, status_code=400)
     data = ytsrc.search(req.query.strip(), req.limit)

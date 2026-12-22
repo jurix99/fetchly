@@ -33,5 +33,5 @@ async def save_intelligence(req: IntelligenceRequest) -> JSONResponse:
 
 
 @router.post("/api/intelligence/test")
-async def test_intelligence() -> JSONResponse:
+def test_intelligence() -> JSONResponse:
     return JSONResponse(llm.test_connection())

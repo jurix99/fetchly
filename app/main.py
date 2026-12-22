@@ -47,6 +47,9 @@ app = FastAPI(title="Fetchly — Video Downloader", version="0.2.0")
 app.mount("/media", StaticFiles(directory=str(DOWNLOAD_DIR)), name="media")
 
 # API routers (registered before the SPA catch-all mount below).
+# A handler that waits on the network, a model or heavy SQL must be a plain `def`:
+# FastAPI then runs it in a thread. In an `async def` it would hold the event loop
+# and freeze every other request (video playback included) until it returns.
 for module in (
     downloads, watches_routes, content, settings, files, system, plugins,
     library_routes, transcripts, search, intelligence, generate_routes,
