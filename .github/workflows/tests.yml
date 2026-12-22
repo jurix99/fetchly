@@ -1,0 +1,36 @@
+name: Tests
+
+# Called by build.yml (pull requests, main) and release.yml, so nothing is
+# published without passing. Can also be run by hand.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # same as the Docker image
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      # yt-dlp is installed apart, as in the Dockerfile. Without it, the tests that
+      # need it would be skipped rather than fail.
+      - name: Install dependencies
+        run: |
+          pip install -r requirements-dev.txt
+          pip install -U --pre "yt-dlp[default]"
+
+      - name: Run the tests
+        run: pytest -ra
+        env:
+          HF_HUB_OFFLINE: "1" # the tests must not depend on a downloaded model

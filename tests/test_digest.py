@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -41,11 +42,18 @@ def _mk(db, title, wid, dl, summary=None, dur=600):
     return cid
 
 
+def _yesterday_noon() -> float:
+    """Far from midnight, so contents a few hours apart are always on the same day
+    (relative to now, they fell on two days whenever the tests ran before 2:15)."""
+    noon = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
+    return (noon - timedelta(days=1)).timestamp()
+
+
 def test_grouping_and_stats(db):
-    now = time.time()
-    _mk(db, "A", "w1", now - 3600)
-    _mk(db, "B", "w1", now - 7200, summary="Résumé B")
-    _mk(db, "C", "w2", now - 8000)
+    noon = _yesterday_noon()
+    _mk(db, "A", "w1", noon - 3600)
+    _mk(db, "B", "w1", noon - 7200, summary="Résumé B")
+    _mk(db, "C", "w2", noon - 8000)
     d = digest.build()
     assert d["stats"]["count"] == 3
     assert d["stats"]["watches_count"] == 2
@@ -53,6 +61,14 @@ def test_grouping_and_stats(db):
     groups = {g["watch_id"]: g["count"] for g in d["new"][0]["subscriptions"]}
     assert groups.get("w1") == 2 and groups.get("w2") == 1
     assert isinstance(d["echoes"], list)  # shape only (needs embeddings otherwise)
+
+
+def test_each_day_is_its_own_group(db):
+    noon = _yesterday_noon()
+    _mk(db, "recent", "w1", noon)
+    _mk(db, "older", "w1", noon - 86400)
+    titles = [d["subscriptions"][0]["items"][0]["title"] for d in digest.build()["new"]]
+    assert titles == ["recent", "older"]
 
 
 def test_summary_fallback_to_description(db):

@@ -4,6 +4,7 @@ name: Build (main)
 # immutable commit-hash tag (sha-<short>) plus the moving "edge" tag, so any
 # main commit is pullable/testable without cutting a release. Pull requests are
 # built for sanity but never pushed. Semver images come from release.yml.
+# Nothing is built or published unless the tests pass.
 on:
   push:
     branches: [main]
@@ -22,7 +23,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
