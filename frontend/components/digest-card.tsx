@@ -18,9 +18,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
+// Same numbering as the server (Python's weekday): 0 = Monday … 6 = Sunday.
 const DAYS = [
-  ["1", "Lundi"], ["2", "Mardi"], ["3", "Mercredi"], ["4", "Jeudi"],
-  ["5", "Vendredi"], ["6", "Samedi"], ["0", "Dimanche"],
+  ["0", "Lundi"], ["1", "Mardi"], ["2", "Mercredi"], ["3", "Jeudi"],
+  ["4", "Vendredi"], ["5", "Samedi"], ["6", "Dimanche"],
 ] as const
 
 type Preview = { kind: "idle" | "sending" } | { kind: "ok" | "error"; message: string }

@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   out). YouTube breaks older releases regularly, so a pinned image would
   otherwise drift into downloading nothing at all. The healthcheck
   `start_period` moves to 90s to cover that install.
+- Dropdown menus show the label of the selected option instead of its internal
+  value ("Récents", not `downloaded_at`), everywhere in the app.
+- The weekly digest goes out on the day that was picked, not the day after: the
+  menu and the server didn't number the days the same way.
 
 ## [0.0.12] - 2026-07-14
 
