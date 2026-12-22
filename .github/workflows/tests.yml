@@ -8,7 +8,11 @@ on:
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm] # both architectures of the image
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
     timeout-minutes: 15

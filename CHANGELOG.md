@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **The image now also exists for arm64**: ARM NAS and servers, Raspberry Pi on a
+  64-bit OS, Apple Silicon. sqlite-vec moves to 0.1.9, as 0.1.6 couldn't be loaded
+  there and semantic search was silently off. Existing indexes are read as they are.
 - The container refreshes yt-dlp on every start (`YTDLP_AUTO_UPDATE=0` opts
   out). YouTube breaks older releases regularly, so a pinned image would
   otherwise drift into downloading nothing at all. The healthcheck

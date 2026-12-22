@@ -1,5 +1,7 @@
 # ---- Stage 1: build the Next.js (shadcn / Base UI) frontend as a static export ----
-FROM node:22-slim AS frontend
+# Always on the build machine's own architecture: the export is plain static files,
+# the same for every platform, and emulating Node would take ages.
+FROM --platform=$BUILDPLATFORM node:22-slim AS frontend
 WORKDIR /frontend
 # Optionally trust extra CA certs (e.g. a corporate TLS-intercepting proxy) so
 # npm/pnpm can reach the registry. Drop *.crt into ./certs on the build host;
@@ -18,7 +20,17 @@ RUN pnpm install --no-frozen-lockfile
 COPY frontend/ ./
 RUN pnpm build
 
-# ---- Stage 2: the Python app ----
+# ---- Stage 2: the one wheel PyPI lacks for arm64 ----
+# fastembed 0.3 needs PyStemmer 2.x. Compile it here, where there is a compiler, so
+# that the final image doesn't have to carry one.
+FROM python:3.12 AS wheels
+COPY certs/ /tmp/extra-ca/
+RUN (cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ 2>/dev/null || true) \
+    && update-ca-certificates
+ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt
+RUN pip wheel --no-cache-dir --no-deps -w /wheels "PyStemmer==2.2.0.3"
+
+# ---- Stage 3: the Python app ----
 FROM python:3.12-slim
 
 # Deno is yt-dlp's recommended JS runtime for solving YouTube's "n challenge" /
@@ -52,14 +64,22 @@ RUN groupadd -g 911 abc \
 
 WORKDIR /app
 
+COPY --from=wheels /wheels /tmp/wheels
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --find-links /tmp/wheels -r requirements.txt \
+    && rm -rf /tmp/wheels
 
 # Install the latest yt-dlp nightly. YouTube changes frequently and breaks
 # older releases; rebuild this image periodically to pick up new fixes.
 # bgutil-ytdlp-pot-provider is the plugin that fetches PO tokens from the
 # bgutil sidecar container (YouTube now gates many videos behind them).
 RUN pip install --no-cache-dir -U --pre "yt-dlp[default]" bgutil-ytdlp-pot-provider
+
+# Load every native library once: a broken one must fail the build, not quietly
+# switch a feature off on someone's NAS.
+RUN python -c "import av, ctranslate2, onnxruntime, sqlite3, sqlite_vec, tokenizers, Stemmer; \
+c = sqlite3.connect(':memory:'); c.enable_load_extension(True); sqlite_vec.load(c); \
+print('sqlite-vec', c.execute('select vec_version()').fetchone()[0])"
 
 COPY app ./app
 # Drop the static export where FastAPI serves it (app/web).

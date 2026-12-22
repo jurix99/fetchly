@@ -14,6 +14,7 @@ faster-whisper==1.0.3
 # loadable SQLite extension for vector KNN. Both fully in-process — no external
 # search service. Embedding model downloaded on first use into /config/models.
 fastembed==0.3.6
-sqlite-vec==0.1.6
+# 0.1.6 shipped a 32-bit library in its arm64 wheel: semantic search was off there.
+sqlite-vec==0.1.9
 # yt-dlp is installed separately in the Dockerfile (latest nightly) because
 # YouTube breaks older versions frequently and fixes land in nightly first.
