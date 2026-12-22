@@ -106,3 +106,11 @@ pytest            # pure-function + DB-integrity tests (no network, no models)
   `docker compose restart fetchly` picks up the newest nightly, and
   `docker logs fetchly` shows the `[yt-dlp] ERROR:` lines behind a failed job.
 - Only download content you have the right to download.
+
+## License
+
+Fetchly is released under the [MIT License](LICENSE).
+
+The Docker image also contains third-party software under its own terms,
+including FFmpeg, `mutagen` and `bgutil-ytdlp-pot-provider`, which are under the
+GPL.
